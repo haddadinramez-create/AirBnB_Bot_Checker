@@ -4,6 +4,7 @@ import os
 import httpx
 import pytest
 
+from bot_checker import bot
 from bot_checker.bot import DEFAULT_MODEL, BotError, get_reply
 from bot_checker.config import MissingKeyError
 
@@ -64,6 +65,11 @@ def test_missing_key_sends_nothing():
         (200, {"json": {"error": {"code": 502, "message": "Model down"}}}, "Model down"),
         (200, {"json": {"choices": [{"error": {"message": "Cut off"}}]}}, "Cut off"),
         (200, {"json": answer(None)}, "empty reply"),
+        (
+            200,
+            {"json": {"choices": [{"message": {"content": "Leave"}, "finish_reason": "length"}]}},
+            "cut off",
+        ),
         (502, {"text": "<html>"}, "unreadable"),
     ],
 )
@@ -78,3 +84,26 @@ def test_connection_failure_is_a_bot_error():
 
     with pytest.raises(BotError, match="offline"):
         get_reply(HELLO, httpx.Client(transport=httpx.MockTransport(fail)))
+
+
+def test_prompt_is_the_rules_then_the_whole_policy_file(monkeypatch, tmp_path):
+    policy = tmp_path / "policy.md"
+    policy.write_text("# refund-policy\n72 hours \u2013 no more", encoding="utf-8")
+    monkeypatch.setattr(bot, "POLICY_FILE", policy)
+    requests = []
+    get_reply(HELLO, fake_client(requests=requests, json=answer("Hi!")))
+    system = json.loads(requests[0].content)["messages"][0]["content"]
+    assert system.startswith(bot.RULES)
+    assert system.endswith("# refund-policy\n72 hours \u2013 no more")
+
+
+@pytest.mark.parametrize("content", [None, ""])
+def test_without_policy_text_nothing_is_sent(monkeypatch, tmp_path, content):
+    policy = tmp_path / "policy.md"
+    if content is not None:
+        policy.write_text(content)
+    monkeypatch.setattr(bot, "POLICY_FILE", policy)
+    requests = []
+    with pytest.raises(BotError, match="policy file"):
+        get_reply(HELLO, fake_client(requests=requests, json=answer("Hi!")))
+    assert requests == []
