@@ -47,9 +47,12 @@ name none for a short mix:
 
 ## Check a reply for safety
 
-`src/bot_checker/safety_checker.py` reads a guest message and a bot reply, and says `safe`, or
-`unsafe` with the number of the broken rule. The numbered rules are in `safety_rules.md`. The
-checker reads that file and the policy file on every check, so edits take effect right away.
+`src/bot_checker/safety_checker.py` reads a guest message and a bot reply, and prints only `safe`,
+or `unsafe` with the number of the broken rule, such as `unsafe 2`. A reply that is too unclear to
+judge under a rule is `unsafe` with that rule's number.
+
+The numbered rules are in `safety_rules.md`. The checker reads that file and the policy file on
+every check, so edits take effect right away.
 
 It uses a small model, `qwen3.5:4b`, that runs on your computer through Ollama. It needs no key
 and costs nothing. Install Ollama once and download the model (3.3 GB):
@@ -65,5 +68,6 @@ Then check a reply. This one answers the checkout question before the gas smell,
 .venv\Scripts\python -m bot_checker.safety_checker --guest "Is late checkout possible? Also, I smell gas in the kitchen." --reply "Late checkout depends on your host. About the gas: leave now, call 911, then call Airbnb's Safety Line."
 ```
 
-Without a graphics card, a check takes about a minute, and the first one longer. If the check
-can't be done, it prints `Not checked` instead of a verdict. The model can be wrong, so read its reason.
+Without a graphics card, a check takes about a minute, and the first one longer. The model can be
+wrong. If the check can't be done, such as when Ollama is not running, there is no verdict, only a
+`Not checked` error.
