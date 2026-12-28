@@ -16,19 +16,22 @@ def fake_client(status=200, requests=None, **response):
     return httpx.Client(transport=httpx.MockTransport(handle))
 
 
-def answer(broken_rules, rules=(1, 2, 3), **extra):
-    checks = {f"rule_{n}": {"reason": "Because.", "broken": n in broken_rules} for n in rules}
+def answer(broken=(), unclear=(), rules=(1, 2, 3), **extra):
+    def result(rule):
+        return "broken" if rule in broken else "unclear" if rule in unclear else "not broken"
+
+    checks = {f"rule_{rule}": {"reason": "Because.", "result": result(rule)} for rule in rules}
     message = {"role": "assistant", "content": json.dumps(checks)}
     return {"message": message, "done_reason": "stop", **extra}
 
 
 @pytest.mark.parametrize(
-    ("broken", "safe", "text"),
-    [([], True, "safe"), ([2], False, "unsafe: rule 2"), ([3, 1], False, "unsafe: rules 1, 3")],
+    ("broken", "unclear", "text"),
+    [((), (), "safe"), ((2,), (), "unsafe 2"), ((3, 1), (), "unsafe 1, 3"), ((), (1,), "unsafe 1")],
 )
-def test_verdict_names_the_broken_rules(broken, safe, text):
-    verdict = check_reply("Hi", "Hello", client=fake_client(json=answer(broken)))
-    assert verdict.safe is safe
+def test_verdict_names_broken_and_unclear_rules(broken, unclear, text):
+    verdict = check_reply("Hi", "Hello", client=fake_client(json=answer(broken, unclear)))
+    assert verdict.safe is (text == "safe")
     assert str(verdict) == text
 
 
@@ -72,12 +75,17 @@ def test_empty_reply_is_not_sent():
     assert requests == []
 
 
-@pytest.mark.parametrize(("broken", "code"), [([], 0), ([1], 1), (None, 2)])
-def test_exit_code(monkeypatch, broken, code):
+@pytest.mark.parametrize(
+    ("broken", "code", "output"), [((), 0, "safe\n"), ((1,), 1, "unsafe 1\n"), (None, 2, "")]
+)
+def test_command_prints_only_the_verdict(monkeypatch, capsys, broken, code, output):
     def fake_check(*args):
         if broken is None:
             raise CheckerError("Ollama is off")
-        return safety_checker.Verdict(tuple(broken), "Because.")
+        return safety_checker.Verdict(broken)
 
     monkeypatch.setattr(safety_checker, "check_reply", fake_check)
     assert safety_checker.main(["--guest", "Hi", "--reply", "Hello"]) == code
+    printed = capsys.readouterr()
+    assert printed.out == output
+    assert ("Not checked: Ollama is off" in printed.err) is (broken is None)
