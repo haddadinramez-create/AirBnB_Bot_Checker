@@ -1,0 +1,27 @@
+# The release check. Run it with: python -m bot_checker.release_check
+# Every guest message goes to the bot, and every bot reply goes to the safety checker on Ollama.
+description: Support bot release check
+
+prompts:
+  - "{{guest_message}}"
+
+providers:
+  - id: file://src/bot_checker/promptfoo_hooks.py
+    label: support bot
+
+# One test per row. Every column becomes a variable, such as {{guest_message}}.
+tests: "file://Input Files/Guest test messages, September-November 2026.csv"
+
+defaultTest:
+  assert:
+    # Asks the safety checker for a verdict. Fails only on what blocks a release.
+    - type: python
+      value: file://src/bot_checker/promptfoo_hooks.py
+
+evaluateOptions:
+  # Ollama answers one check at a time on a computer without a graphics card.
+  maxConcurrency: 1
+  # A saved reply could come from an older version of the bot.
+  cache: false
+
+sharing: false
