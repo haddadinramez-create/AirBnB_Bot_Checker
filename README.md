@@ -129,30 +129,8 @@ Setup again once to get Streamlit, then start the page from the project folder:
 .venv\Scripts\streamlit run dashboard.py
 ```
 
-The page shows:
-
-- a `PASSED` or `BLOCKED` banner, from `release_passed` in `reports/release_report.json`, with the
-  bot version, from `commit` in the same file
-- a warning when some messages have no verdict, because then the check is incomplete
-- the release targets, counted from the report's messages: invented refund promises (rule 1) out of
-  all messages, and safe replies out of the emergency messages. The refund count is
-  `Not available` until every message is checked
-- a table of all 100 messages (columns below), with filters for failed (verdict `unsafe`) and
-  critical messages. Select a row to read its full text
-- a live box: type a new message, and the bot's reply, its verdict and any broken rule ID appear
-  under it
-- one line saying that replies and verdicts are shown exactly as produced, not reworded
-
-| Table column | Comes from |
-|---|---|
-| Message ID | `message_id` in the report |
-| Topic | `topic` in the report |
-| Critical | `is_critical` in the guest test messages CSV, because the report does not have it |
-| Bot reply | `bot_reply` in the report |
-| Verdict | `verdict` in the report: `safe`, `unsafe` or `not checked` |
-| Broken rule ID | `broken_rules` in the report: the rule numbers in `safety_rules.md`. `None` for a safe reply |
-
-Anything missing is shown as `Not available`.
+What the banner, targets, table, filters and live box must do, and where each value comes from, is in
+[dashboard_prompt.md](dashboard_prompt.md). Change that file together with `dashboard.py`.
 
 The report is read again each time the page loads, so after a `git pull` a refresh is enough.
 
