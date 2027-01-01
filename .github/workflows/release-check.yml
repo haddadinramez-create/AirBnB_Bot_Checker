@@ -2,7 +2,10 @@ name: Release check
 
 # Runs on every push to any branch. Pushes made with the workflow's own token, such as the saved
 # report below, do not start another run.
-on: push
+on:
+  push:
+  # Adds a "Run workflow" button on the Actions page, to run the check again without a push.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -73,6 +76,10 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The newest main, which can have moved during the hours that the check takes.
+          ref: main
+          fetch-depth: 0
       - uses: actions/download-artifact@v8
         id: download
         continue-on-error: true
@@ -82,9 +89,13 @@ jobs:
       - name: Save the report in the repo
         if: ${{ steps.download.outcome == 'success' }}
         run: |
+          # A report on an older bot or checker must not replace a newer one.
+          if ! git diff --quiet "$GITHUB_SHA" HEAD -- src/bot_checker "Input Files" safety_rules.md promptfooconfig.yaml; then
+            echo "::notice::The bot or the checker changed on main during this check, so this report was not saved in the repo. It is still in the run's artifacts."
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add reports/release_report.json
           git commit -m "Save release report for ${GITHUB_SHA::7}"
-          # Refused if main moved during the check. The newer push saves its own report.
-          git push origin HEAD:main || echo "::notice::main has newer commits, so this report was not saved in the repo. It is still in the run's artifacts."
+          git push origin HEAD:main
