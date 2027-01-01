@@ -1,0 +1,7 @@
+[server]
+# Only this computer can open the page. The live box spends the owner's OpenRouter credit.
+address = "127.0.0.1"
+showEmailPrompt = false
+
+[browser]
+gatherUsageStats = false
