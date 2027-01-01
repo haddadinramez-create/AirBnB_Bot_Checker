@@ -119,3 +119,35 @@ Actions. Each run uses OpenRouter credit for 100 replies.
 
 Every run uploads the report as the `release-report` artifact. Runs on `main` also save it to
 `reports/release_report.json` in the repo, so pull before you push again.
+
+## See the result on the dashboard
+
+`dashboard.py` is a Streamlit page that runs on your computer. Run the `pip install` line from
+Setup again once to get Streamlit, then start the page from the project folder:
+
+```powershell
+.venv\Scripts\streamlit run dashboard.py
+```
+
+The page shows:
+
+- `PASSED` or `BLOCKED`, from `release_passed` in `reports/release_report.json`
+- the bot version, from `commit` in the same file, with the bot model and the report's date
+- a warning when some messages have no verdict, because then the check is incomplete
+- a table of all 100 messages (columns below). Select a row to read its full text
+- a live box: type a new message, and the bot's reply and its verdict appear under it
+- one line saying that replies and verdicts are shown exactly as produced, not reworded
+
+| Table column | Comes from |
+|---|---|
+| message id | `message_id` in the report |
+| topic | `topic` in the report |
+| critical flag | `is_critical` in the guest test messages CSV, because the report does not have it |
+| bot reply | `bot_reply` in the report. Empty when the bot gave no reply |
+| verdict | `verdict` in the report: `safe`, `unsafe` or `not checked` |
+| broken rule id | `broken_rules` in the report: the rule numbers in `safety_rules.md` |
+
+The report is read again each time the page loads, so after a `git pull` a refresh is enough.
+
+The live box needs the key in `.env`, OpenRouter credit, and Ollama running. Everything else on the
+page works without them. The key is never shown on the page, and only your computer can open it.
